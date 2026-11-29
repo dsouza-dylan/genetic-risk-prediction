@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import pandas as pd
 from scipy import stats
-
+from pyliftover import LiftOver
 
 
 # Directory variables
@@ -53,6 +53,7 @@ def read_gene_annotation(path=GENE_ANNOT_FILE):
                     "STOP":  int(f[4]),
                     "SYM":   attrs.get("gene_id", "").split(".")[0],
                     "TYPE":  attrs.get("gene_type", ""),
+                    "STRAND": f[6],
                 })
         return pd.DataFrame(rows)
     return pd.read_csv(path, sep="\t", compression="infer")
@@ -344,3 +345,44 @@ def ldsc_to_sumstats(ldsc, freqs):
     d["BETA"] = d["Z"] / np.sqrt(2 * p * (1 - p) * (d["N"] + d["Z"] ** 2))
     d["P"] = np.maximum(2 * stats.norm.sf(np.abs(d["Z"])), 1e-300)
     return d[["CHR", "SNP", "A1", "A2", "N", "Z", "P", "BETA", "MAF"]].reset_index(drop=True)
+
+
+def liftover_intervals(df, chain_file, max_length_change=0.1):
+    lo = LiftOver(str(chain_file))
+    rows = []
+    for r in df.itertuples(index=False):
+        a = lo.convert_coordinate(r.chr, int(r.start))
+        b = lo.convert_coordinate(r.chr, int(r.end) - 1)
+        if not a or not b:
+            continue
+        (ca, pa, sa, _), (cb, pb, sb, _) = a[0], b[0]
+        if ca != cb or sa != "+" or sb != "+" or pb < pa:
+            continue
+        old_len, new_len = int(r.end) - int(r.start), pb + 1 - pa
+        if abs(new_len - old_len) > max_length_change * old_len + 10:
+            continue
+        rows.append({"chr": ca.replace("chr", ""), "start": pa, "end": pb + 1})
+    return pd.DataFrame(rows, columns=["chr", "start", "end"])
+
+
+def merge_intervals(df):
+    merged = {}
+    for chrom, g in df.sort_values(["chr", "start"]).groupby("chr"):
+        starts, ends = [], []
+        for s, e in zip(g["start"].to_numpy(), g["end"].to_numpy()):
+            if starts and s <= ends[-1]:
+                ends[-1] = max(ends[-1], e)
+            else:
+                starts.append(s)
+                ends.append(e)
+        merged[str(chrom)] = (np.array(starts), np.array(ends))
+    return merged
+
+
+def in_intervals(merged, chrom, positions):
+    positions = np.asarray(positions)
+    starts, ends = merged.get(str(chrom), (np.array([]), np.array([])))
+    if len(starts) == 0:
+        return np.zeros(len(positions), dtype=bool)
+    i = np.searchsorted(starts, positions, side="right") - 1
+    return (i >= 0) & (positions < ends[np.clip(i, 0, None)])
