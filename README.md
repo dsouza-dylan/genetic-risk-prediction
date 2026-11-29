@@ -1,8 +1,8 @@
 # Genetic Risk Prediction
 
-Six notebooks on the 1000 Genomes EUR reference panel: 
+Seven notebooks on the 1000 Genomes EUR reference panel: 
 
-**Part 1** maps cis-eQTLs (±500 kb) in Geuvadis LCL expression, builds an expression PRS evaluated with cross-validation against a permutation null, and visualizes an example locus with LD and a LocusZoom plot.
+**Part 1** maps cis-eQTLs (±500 kb) in Geuvadis LCL expression, builds an expression PRS evaluated with cross-validation against a permutation null, visualizes an example locus with LD and a LocusZoom plot, and tests cis-eQTLs for enrichment in B-cell open chromatin (ENCODE ATAC-seq).
 
 **Part 2** builds a GWAS-based polygenic risk score for height using clumping + thresholding at seven p-value cutoffs, then extends it to UK Biobank height and type 2 diabetes using published summary statistics.
 
@@ -28,7 +28,7 @@ jupyter lab
 ```
 
 Run the notebooks in order:
-`data_wrangling.ipynb` → `cis_eqtl_discovery.ipynb` → `expression_prs.ipynb` → `gwas_prs.ipynb` → `multi_trait_prs.ipynb` → `cis_eqtl_visualization.ipynb`
+`data_wrangling.ipynb` → `cis_eqtl_discovery.ipynb` → `expression_prs.ipynb` → `gwas_prs.ipynb` → `multi_trait_prs.ipynb` → `cis_eqtl_visualization.ipynb` → `genomic_annotation.ipynb`
 
 For the LocusZoom figure, run `Rscript cis_eqtl_locuszoom.R` from `analysis/` after `cis_eqtl_visualization.ipynb`, then rerun its last cell.
 
