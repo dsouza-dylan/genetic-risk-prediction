@@ -1,5 +1,5 @@
 # AI Use
-The author primarily used Anthropic's Claude Code (Opus 4.7) as a pair-programming collaborator. The author would prompt specific tasks, after which Claude would propose code and explanations. Before committing any of these, the author would review, adapt, and test every iteration locally. All analytical choices and verification of results were made by the author.
+The author primarily used Anthropic's Claude Code (Opus 5.5) as a pair-programming collaborator. The author would prompt specific tasks, after which Claude would propose code and explanations. Before committing any of these, the author would review, adapt, and test every iteration locally. All analytical choices and verification of results were made by the author.
 
 ## How Claude was used
 
