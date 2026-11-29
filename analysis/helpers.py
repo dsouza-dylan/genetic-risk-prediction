@@ -218,9 +218,9 @@ def _greedy_clump(G, pos, pval, r2=0.1, kb=250):
     return kept
 
 
-def cross_validate_gene(geno, bim, expr_vec, start, stop, *, thresholds=None, window=500_000, splits=(0.6, 0.3, 0.1), seed=42, null=True):
+def cross_validate_gene(geno, bim, expr_vec, start, stop, *, thresholds=None, window=500_000, splits=(0.8, 0.1, 0.1), seed=42, null=True):
     if thresholds is None:
-        thresholds = [0.001, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]
+        thresholds = [1, 0.05, 0.01, 0.001, 0.00001]
 
     cols = cis_snp_indices(bim, start, stop, window)
     if cols.size == 0:
@@ -242,39 +242,33 @@ def cross_validate_gene(geno, bim, expr_vec, start, stop, *, thresholds=None, wi
 
     train_means = np.nanmean(G[tr], axis=0)
     train_means = np.where(np.isfinite(train_means), train_means, 0.0)
+    G_tr = _impute(G[tr], train_means)
 
-    beta, pval = _ols_beta_p(_impute(G[tr], train_means), y[tr])
-    kept = _greedy_clump(_impute(G[tr], train_means), pos, pval)
+    def run_pipeline(yv):
+        beta, pval = _ols_beta_p(G_tr, yv[tr])
+        kept = _greedy_clump(G_tr, pos, pval)
 
-    def r2_at(th, betas, subset):
-        use = [j for j in kept if np.isfinite(pval[j]) and pval[j] <= th]
-        if not use:
-            return np.nan
-        prs = _impute(G[np.ix_(subset, use)], train_means[use]) @ betas[use]
-        yy = y[subset]
-        m = np.isfinite(prs) & np.isfinite(yy)
-        if m.sum() < 5 or np.std(prs[m]) == 0:
-            return np.nan
-        return float(np.corrcoef(prs[m], yy[m])[0, 1] ** 2)
+        def r2_at(th, subset):
+            use = [j for j in kept if np.isfinite(pval[j]) and pval[j] <= th]
+            if not use:
+                return np.nan
+            prs = _impute(G[np.ix_(subset, use)], train_means[use]) @ beta[use]
+            yy = yv[subset]
+            m = np.isfinite(prs) & np.isfinite(yy)
+            if m.sum() < 5 or np.std(prs[m]) == 0:
+                return np.nan
+            return float(np.corrcoef(prs[m], yy[m])[0, 1] ** 2)
 
-    def best_on_val(betas):
-        vals = np.array([r2_at(t, betas, va) for t in thresholds], dtype=float)
-        if not np.any(np.isfinite(vals)):
-            return 0, np.nan
-        i = int(np.nanargmax(np.where(np.isfinite(vals), vals, -np.inf)))
-        return i, vals[i]
+        vals = np.array([r2_at(t, va) for t in thresholds], dtype=float)
+        bi = int(np.nanargmax(np.where(np.isfinite(vals), vals, -np.inf))) if np.any(np.isfinite(vals)) else 0
+        return {"n_clumped": len(kept), "best_threshold": thresholds[bi],
+                "val_r2": vals[bi], "test_r2": r2_at(thresholds[bi], te)}
 
-    bi, val_r2 = best_on_val(beta)
-    out = {"n_cis": int(cols.size), "n_clumped": len(kept),
-           "best_threshold": thresholds[bi], "val_r2": val_r2,
-           "test_r2": r2_at(thresholds[bi], beta, te)}
+    real = run_pipeline(y)
+    out = {"n_cis": int(cols.size), **real}
 
     if null:
-        b_null = beta.copy()
-        fin = np.where(np.isfinite(b_null))[0]
-        b_null[fin] = rng.permutation(b_null[fin])
-        ni, _ = best_on_val(b_null)
-        out["null_test_r2"] = r2_at(thresholds[ni], b_null, te)
+        out["null_test_r2"] = run_pipeline(rng.permutation(y))["test_r2"]
 
     return out
 
