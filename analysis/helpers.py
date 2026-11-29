@@ -317,3 +317,30 @@ def aggregate_scores(out_dir, pattern, threshold):
             total["prs"] = total["prs"].fillna(0) + total["s"].fillna(0)
             total = total.drop(columns="s")
     return total if total is not None else pd.DataFrame(columns=["IID", "prs"])
+
+def ldref_allele_freqs(out_dir):
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    frames = []
+    for chrom in range(1, 23):
+        out = out_dir / f"ldref_chr{chrom}"
+        plink_run(["--bfile", ldref_prefix(chrom), "--freq", "--out", out])
+        frames.append(pd.read_csv(f"{out}.afreq", sep="\t"))
+    freqs = pd.concat(frames, ignore_index=True).rename(columns={"#CHROM": "CHR", "ID": "SNP"})
+    freqs["MAF"] = np.minimum(freqs["ALT_FREQS"], 1 - freqs["ALT_FREQS"])
+    return freqs[["CHR", "SNP", "REF", "ALT", "MAF"]]
+
+
+def read_ldsc_sumstats(path):
+    return pd.read_csv(path, sep="\t", compression="infer")
+
+
+def ldsc_to_sumstats(ldsc, freqs):
+    d = ldsc.merge(freqs, on="SNP", how="inner")
+    same = (d["A1"] == d["ALT"]) & (d["A2"] == d["REF"])
+    swapped = (d["A1"] == d["REF"]) & (d["A2"] == d["ALT"])
+    d = d[(same | swapped) & (d["MAF"] > 0)].copy()
+    p = d["MAF"]
+    d["BETA"] = d["Z"] / np.sqrt(2 * p * (1 - p) * (d["N"] + d["Z"] ** 2))
+    d["P"] = np.maximum(2 * stats.norm.sf(np.abs(d["Z"])), 1e-300)
+    return d[["CHR", "SNP", "A1", "A2", "N", "Z", "P", "BETA", "MAF"]].reset_index(drop=True)
