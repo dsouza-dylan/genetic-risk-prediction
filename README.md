@@ -20,6 +20,21 @@ Download plink2 from <https://www.cog-genomics.org/plink/2.0/> and place it at `
 The LocusZoom figure in `cis_eqtl_visualization.ipynb` is drawn by `cis_eqtl_locuszoom.R`, which requires **R** with the `locuszoomr` and `EnsDb.Hsapiens.v75` (Bioconductor) packages.
 
 
+## Data
+
+Most input data is included in `data/`:
+- `genotype/LDREF/`: 1000 Genomes EUR reference panel (PLINK format, GRCh37), as distributed with FUSION
+- `phenotype/`: Geuvadis LCL expression (RPKM)
+- `annotation/gencode.v19.annotation.gtf.gz`: GENCODE v19 gene annotation
+- `gwas/Height.gwas.txt.gz`: simulated height summary statistics from the Choi et al. (2020) PRS tutorial
+
+The remaining files are downloaded automatically into `data/` the first time the notebooks run:
+- UK Biobank height and type 2 diabetes summary statistics (TCSC repository), in `multi_trait_prs.ipynb`
+- ENCODE B-cell ATAC-seq peaks (`ENCFF421XIL`) and the UCSC hg38→hg19 chain file, in `genomic_annotation.ipynb`
+
+`genomic_annotation.ipynb` also queries the GWAS Catalog REST API live.
+
+
 ## Run
 
 ```bash
